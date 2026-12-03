@@ -48,29 +48,20 @@ SAMPLES = {
 }
 UPLOAD_TYPES = ["png", "jpg", "jpeg", "gif", "tif", "tiff", "bmp", "webp"]
 
-# (emoji shown in menus, hex colour used for the markers) - the emoji makes the
-# dataset colour visible in drop-downs and buttons.
-PALETTE = [
-    ("🔴", "#DD2E44"),
-    ("🔵", "#1F6FE5"),
-    ("🟢", "#2E9E44"),
-    ("🟠", "#F28C00"),
-    ("🟣", "#8E44D9"),
-    ("🟤", "#9C5A2E"),
-    ("🟡", "#E5B000"),
-    ("⚫", "#222222"),
-]
+# Marker colours for datasets 1-8 (red, blue, green, orange, purple, brown,
+# yellow, black). Later datasets get generated colours (see dataset_color).
+PALETTE = ["#DD2E44", "#1F6FE5", "#2E9E44", "#F28C00", "#8E44D9", "#9C5A2E", "#E5B000", "#222222"]
 CAL_COLOR = (230, 0, 126)  # magenta, used for calibration markers
 
 
 def dataset_color(idx: int):
-    """(emoji, hex colour) for dataset colour number idx. After the 8 named
+    """Hex colour for dataset colour number idx. After the 8 named
     colours, new hues are generated so every dataset gets its own colour."""
     if idx < len(PALETTE):
         return PALETTE[idx]
     hue = (idx * 0.618034) % 1.0  # golden-ratio steps spread the hues out
     r, g, b = colorsys.hsv_to_rgb(hue, 0.85, 0.80)
-    return ("🎨", "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255)))
+    return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
 CAL_INFO = {
     "A": "where the axes meet (origin)",
     "B": "a point on the x-axis",
@@ -377,7 +368,7 @@ def render_view(base: Image.Image, view: dict, datasets, active_id, cal_pix,
 
     # Data points: white halo + coloured dot, so they show on any background
     for ds in datasets:
-        color = hex_to_rgb(dataset_color(ds["color_idx"])[1])
+        color = hex_to_rgb(dataset_color(ds["color_idx"]))
         pts = [to_view(p) for p in ds["points"]]
         rr = r + 1 if ds["id"] == active_id else r
         if connect and len(pts) > 1:
@@ -497,7 +488,7 @@ def push_history():
     ss.redo = []
 
 
-def flash(message: str, icon: str = "✅"):
+def flash(message: str, icon: str = ":material/check_circle:"):
     ss.flash.append((message, icon))
 
 
@@ -516,8 +507,18 @@ def current_calibration():
                            ss.yscale == "Logarithmic", size)
 
 
-def emoji_of(ds) -> str:
-    return dataset_color(ds["color_idx"])[0]
+def color_dot(ds) -> str:
+    """Small HTML circle in the dataset's colour (for labels and banners)."""
+    return f"<span class='dot' style='background:{dataset_color(ds['color_idx'])}'></span>"
+
+
+# Simple line icons (inline SVG) used in the instruction banner above the image
+_SVG = ("<svg viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' "
+        "stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>{}</svg>")
+ICON_TARGET = _SVG.format("<circle cx='12' cy='12' r='7'/><circle cx='12' cy='12' r='1.5'/>"
+                          "<path d='M12 2v3M12 19v3M2 12h3M19 12h3'/>")
+ICON_WARN = _SVG.format("<path d='M12 3 2 20h20L12 3z'/><path d='M12 10v4M12 17h.01'/>")
+ICON_INFO = _SVG.format("<circle cx='12' cy='12' r='9'/><path d='M12 11v5M12 8h.01'/>")
 
 
 # ----------------------------------------------------------------------------
@@ -556,7 +557,7 @@ def on_main_click():
     elif ss.step == "digitize":
         calib, _, _ = current_calibration()
         if calib is None:
-            flash("Finish calibrating the axes before adding points.", "⚠️")
+            flash("Finish calibrating the axes before adding points.", ":material/warning:")
             return
         push_history()
         ds = active_dataset()
@@ -565,7 +566,7 @@ def on_main_click():
         x, y = calib.to_data([px, py])[0]
         ss.last_click = {"pixel": (px, py), "data": (x, y), "dataset": ds["name"]}
     else:
-        flash("Go to step ① or ② to click on the image.", "ℹ️")
+        flash("Go to Calibrate or Digitize to click on the image.", ":material/info:")
 
 
 def on_overview_click():
@@ -590,14 +591,14 @@ def do_undo():
     if ss.history:
         ss.redo.append(snapshot())
         restore(ss.history.pop())
-        flash("Undone", "↩️")
+        flash("Undone", ":material/undo:")
 
 
 def do_redo():
     if ss.redo:
         ss.history.append(snapshot())
         restore(ss.redo.pop())
-        flash("Redone", "↪️")
+        flash("Redone", ":material/redo:")
 
 
 def add_dataset():
@@ -606,7 +607,7 @@ def add_dataset():
     ss.datasets.append(ds)
     ss.active = ds["id"]
     ss.ver += 1
-    flash(f"Created {ds['name']}. New clicks go here.", emoji_of(ds))
+    flash(f"Created {ds['name']}. New clicks go here.", ":material/add_circle:")
 
 
 def delete_dataset():
@@ -617,7 +618,7 @@ def delete_dataset():
         ss.datasets = [new_dataset("Dataset 1")]
     ss.active = ss.datasets[-1]["id"]
     ss.ver += 1
-    flash(f"Deleted {ds['name']} (press Undo to bring it back).", "🗑️")
+    flash(f"Deleted {ds['name']} (press Undo to bring it back).", ":material/delete:")
 
 
 def remove_last_point():
@@ -634,7 +635,7 @@ def clear_points():
         push_history()
         ds["points"] = []
         ss.ver += 1
-        flash(f"Cleared all points in {ds['name']}.", "🧹")
+        flash(f"Cleared all points in {ds['name']}.", ":material/clear_all:")
 
 
 def rename_dataset(ds_id: int, widget_key: str):
@@ -662,7 +663,7 @@ def start_over():
     ss.ver += 1
     ss.cal_target = "A"
     go_to_step("calibrate")
-    flash("Cleared calibration and all datasets (Undo is still available).", "🧹")
+    flash("Cleared calibration and all datasets (Undo is still available).", ":material/restart_alt:")
 
 
 def load_sample(path: str):
@@ -676,17 +677,50 @@ def load_sample(path: str):
 
 CSS = """
 <style>
-/* Soft, mostly-white background: faint red, orange, pink and blue glows in the
-   corners fading into white in the middle. It stays put while the page scrolls. */
-[data-testid="stApp"] {
-  background:
-    radial-gradient(ellipse 55% 50% at 0% 0%, rgba(255, 99, 99, 0.20), rgba(255, 99, 99, 0) 70%),
-    radial-gradient(ellipse 55% 50% at 100% 0%, rgba(255, 166, 77, 0.20), rgba(255, 166, 77, 0) 70%),
-    radial-gradient(ellipse 55% 55% at 0% 100%, rgba(255, 128, 191, 0.18), rgba(255, 128, 191, 0) 70%),
-    radial-gradient(ellipse 60% 55% at 100% 100%, rgba(77, 144, 255, 0.20), rgba(77, 144, 255, 0) 70%),
-    #ffffff;
+/* Mostly-white background with soft red, orange, pink and blue glows that
+   drift slowly around the edges. Two large layers each carry two colour blobs
+   and rotate in opposite directions (transform-only, so it stays smooth). */
+[data-testid="stApp"] {background: #ffffff;}
+[data-testid="stApp"]::before, [data-testid="stAppViewContainer"]::before {
+  content: ""; position: fixed; top: 50%; left: 50%; width: 150vmax; height: 150vmax;
+  pointer-events: none; z-index: 0; will-change: transform; background-repeat: no-repeat;
+}
+[data-testid="stApp"]::before {
+  background-image:
+    radial-gradient(circle at 26% 26%, rgba(255, 64, 80, 0.42), rgba(255, 64, 80, 0) 24%),
+    radial-gradient(circle at 74% 74%, rgba(56, 128, 255, 0.42), rgba(56, 128, 255, 0) 24%);
+  animation: drift-a 38s ease-in-out infinite alternate;
+}
+[data-testid="stAppViewContainer"]::before {
+  background-image:
+    radial-gradient(circle at 74% 26%, rgba(255, 150, 30, 0.40), rgba(255, 150, 30, 0) 23%),
+    radial-gradient(circle at 26% 74%, rgba(255, 92, 170, 0.38), rgba(255, 92, 170, 0) 23%);
+  animation: drift-b 46s ease-in-out infinite alternate;
+}
+@keyframes drift-a {
+  0%   {transform: translate(-50%, -50%) rotate(0deg) scale(1);}
+  50%  {transform: translate(-46%, -53%) rotate(70deg) scale(1.08);}
+  100% {transform: translate(-53%, -47%) rotate(140deg) scale(0.96);}
+}
+@keyframes drift-b {
+  0%   {transform: translate(-50%, -50%) rotate(0deg) scale(1.04);}
+  50%  {transform: translate(-54%, -48%) rotate(-80deg) scale(0.95);}
+  100% {transform: translate(-47%, -52%) rotate(-150deg) scale(1.06);}
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="stApp"]::before, [data-testid="stAppViewContainer"]::before {animation: none;}
 }
 [data-testid="stHeader"] {background: transparent;}
+[data-testid="stMain"] {position: relative; z-index: 1;}
+.hero {text-align: center; margin-bottom: 0.4rem;}
+.hero h1 {font-size: 3rem; padding: 0; margin: 0 !important;}
+.hero .subtitle {margin: 0.2rem 0 0 0;}
+.dot {display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%;
+      vertical-align: 0.05em; margin: 0 0.15em; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0,0,0,.12);}
+.chips {display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.1rem 0 0.6rem 0;}
+.chip {font-size: 0.8rem; padding: 0.15rem 0.6rem; border-radius: 999px; background: rgba(255,255,255,.8);
+       border: 1px solid #E0E3E8; color: #374151;}
+.chip.active {border-color: #1F6FE5; color: #123a8a; font-weight: 600;}
 /* Panels get a frosted white card so text stays easy to read over the colours */
 [data-testid="stExpander"] details, .st-key-calgrid {
   background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(6px); border-radius: 0.6rem;
@@ -696,10 +730,11 @@ h1 {font-weight: 700 !important; letter-spacing: -0.02em;}
 h1 {margin-bottom: 0 !important;}
 .subtitle {color: #5b6472; margin-top: -0.3rem; margin-bottom: 0.8rem;}
 .banner {padding: 0.55rem 0.9rem; border-radius: 0.5rem; margin-bottom: 0.5rem;
-         font-size: 1.02rem; border: 1px solid;}
-.banner.go   {background: #EEF4FF; border-color: #BFD3FF; color: #123a8a;}
-.banner.warn {background: #FFF6E5; border-color: #FFD999; color: #7a4b00;}
-.banner.off  {background: #F3F4F6; border-color: #E0E3E8; color: #4b5563;}
+         font-size: 1.02rem; border: 1px solid; display: flex; align-items: center; gap: 0.55rem;}
+.banner svg {flex-shrink: 0;}
+.banner.go   {background: rgba(238, 244, 255, 0.92); border-color: #BFD3FF; color: #123a8a;}
+.banner.warn {background: rgba(255, 246, 229, 0.92); border-color: #FFD999; color: #7a4b00;}
+.banner.off  {background: rgba(243, 244, 246, 0.92); border-color: #E0E3E8; color: #4b5563;}
 .howto li {margin-bottom: 0.25rem;}
 .grid-head {font-size: 0.8rem; color: #6b7280; font-weight: 600;}
 .point-desc {font-size: 0.78rem; color: #6b7280; line-height: 1.1;}
@@ -723,8 +758,8 @@ Fix mistakes with <b>Undo</b> or edit the table directly.</li>
 
 def section_upload():
     loaded = ss.image is not None
-    label = f"📁 Image: **{ss.image_name}** ({ss.image.width}×{ss.image.height} px). Upload a different image" if loaded else "📁 Upload an image"
-    with st.expander(label, expanded=not loaded):
+    label = f"Image: **{ss.image_name}** ({ss.image.width}×{ss.image.height} px). Upload a different image" if loaded else "Upload an image"
+    with st.expander(label, expanded=not loaded, icon=":material/image:" if loaded else ":material/upload:"):
         uploaded = st.file_uploader(
             "Choose an image of a plot",
             type=UPLOAD_TYPES,
@@ -768,10 +803,10 @@ def section_upload():
 def step_label(step: str, calib_ok: bool) -> str:
     n_points = sum(len(d["points"]) for d in ss.datasets)
     if step == "calibrate":
-        return "① Calibrate" + (" ✓" if calib_ok else "")
+        return ":material/tune: Calibrate" + (" :material/check:" if calib_ok else "")
     if step == "digitize":
-        return f"② Digitize ({n_points})"
-    return "③ Export"
+        return f":material/ads_click: Digitize ({n_points})"
+    return ":material/download: Export"
 
 
 def panel_calibrate(calib, problems, warnings):
@@ -789,7 +824,7 @@ def panel_calibrate(calib, problems, warnings):
     st.caption("Click each point on the image, then type its real value. "
                "Points on labelled tick marks, far apart, give the best accuracy.")
     st.radio("Your next click places:", ["A", "B", "C"], key="cal_target", horizontal=True,
-             format_func=lambda k: f"{'✅' if ss.cal_pix[k] else '⬜'} Point {k}")
+             format_func=lambda k: f"Point {k}" + (" ✓" if ss.cal_pix[k] else ""))
 
     widths = [1.25, 1, 1]
     with st.container(border=True, key="calgrid"):
@@ -801,7 +836,8 @@ def panel_calibrate(calib, problems, warnings):
         for key in "ABC":
             placed = ss.cal_pix[key] is not None
             c0, c1, c2 = st.columns(widths, vertical_alignment="center")
-            c0.markdown(f"{'✅' if placed else '⬜'} **{key}**  \n"
+            mark = ":green[:material/check_circle:]" if placed else ":gray[:material/radio_button_unchecked:]"
+            c0.markdown(f"{mark} **{key}**  \n"
                         f"<span class='point-desc'>{CAL_INFO[key]}</span>", unsafe_allow_html=True)
             if key == "A":
                 c1.text_input("x value at A", key="cal_x0", placeholder="e.g. 0", label_visibility="collapsed")
@@ -815,10 +851,10 @@ def panel_calibrate(calib, problems, warnings):
 
     if calib is not None:
         st.success(f"Calibrated. Image rotation ≈ {calib.rotation_deg:+.1f}°, "
-                   f"axes {calib.axes_angle_deg:.1f}° apart.", icon="✅")
+                   f"axes {calib.axes_angle_deg:.1f}° apart.", icon=":material/check_circle:")
         for w in warnings:
-            st.warning(w, icon="⚠️")
-        st.button("Start digitizing →", type="primary", width="stretch",
+            st.warning(w, icon=":material/warning:")
+        st.button("Start digitizing", icon=":material/arrow_forward:", type="primary", width="stretch",
                   on_click=go_to_step, args=("digitize",))
     else:
         st.info("**To finish calibration:**\n" + "\n".join(f"- {p}" for p in problems))
@@ -827,8 +863,8 @@ def panel_calibrate(calib, problems, warnings):
 
 def panel_digitize(calib):
     if calib is None:
-        st.warning("Calibrate the axes first so clicks can be turned into numbers.", icon="⚠️")
-        st.button("← Go to calibration", on_click=go_to_step, args=("calibrate",))
+        st.warning("Calibrate the axes first so clicks can be turned into numbers.", icon=":material/warning:")
+        st.button("Go to calibration", icon=":material/arrow_back:", on_click=go_to_step, args=("calibrate",))
         return
 
     ds = active_dataset()
@@ -840,24 +876,27 @@ def panel_digitize(calib):
         ids,
         index=ids.index(ds["id"]),
         key=select_key,
-        format_func=lambda i: f"{emoji_of(lookup[i])} {lookup[i]['name']}  ·  {len(lookup[i]['points'])} points",
+        format_func=lambda i: f"{lookup[i]['name']}  ·  {len(lookup[i]['points'])} points",
         on_change=select_dataset,
         args=(select_key,),
     )
+    chips = "".join(f"<span class='chip{' active' if d['id'] == ds['id'] else ''}'>{color_dot(d)}{d['name']} "
+                    f"({len(d['points'])})</span>" for d in ss.datasets)
+    st.markdown(f"<div class='chips'>{chips}</div>", unsafe_allow_html=True)
     name_key = f"ds_name_{ds['id']}_{ss.ver}"
     st.text_input("Dataset name", value=ds["name"], key=name_key,
                   on_change=rename_dataset, args=(ds["id"], name_key))
 
     c1, c2 = st.columns(2)
-    c1.button("➕ New dataset", on_click=add_dataset, width="stretch", type="primary")
-    c2.button("🗑️ Delete this dataset", on_click=delete_dataset, width="stretch")
+    c1.button("New dataset", icon=":material/add:", on_click=add_dataset, width="stretch", type="primary")
+    c2.button("Delete this dataset", icon=":material/delete:", on_click=delete_dataset, width="stretch")
     c1, c2 = st.columns(2)
-    c1.button("↶ Remove last point", on_click=remove_last_point, width="stretch",
+    c1.button("Remove last point", icon=":material/backspace:", on_click=remove_last_point, width="stretch",
               disabled=not ds["points"])
-    c2.button("🧹 Clear all points", on_click=clear_points, width="stretch",
+    c2.button("Clear all points", icon=":material/clear_all:", on_click=clear_points, width="stretch",
               disabled=not ds["points"])
 
-    st.markdown(f"**Points in {emoji_of(ds)} {ds['name']}**")
+    st.markdown(f"**Points in** {color_dot(ds)} **{ds['name']}**", unsafe_allow_html=True)
     st.caption("Edit a value to move its marker. Select rows and press Delete to remove them, "
                "or add a row at the bottom to type in a point.")
     pts = np.asarray(ds["points"], dtype=float).reshape(-1, 2)
@@ -882,7 +921,7 @@ def panel_digitize(calib):
     if changed:
         complete = ~np.isnan(new_vals).any(axis=1)
         if not complete.all():
-            st.caption("✏️ Type both an x and a y value to add the new point.")
+            st.caption("Type both an x and a y value to add the new point.")
         elif (calib.xlog and (new_vals[:, 0] <= 0).any()) or (calib.ylog and (new_vals[:, 1] <= 0).any()):
             st.error("Values on a logarithmic axis must be greater than 0.")
         else:
@@ -892,19 +931,19 @@ def panel_digitize(calib):
             st.rerun()
 
     rows = build_export_rows(ss.datasets, calib, ss.xlabel, ss.ylabel, ss.sort_x, int(ss.sig_figs))
-    with st.expander("📄 Live CSV table (all datasets)", expanded=True):
+    with st.expander("Live CSV table (all datasets)", expanded=True, icon=":material/table_chart:"):
         if rows:
             st.dataframe(pd.DataFrame(rows, columns=[excel_column_name(i) for i in range(len(rows[0]))]),
                          hide_index=True, width="stretch", height=min(320, 38 + 35 * len(rows)))
-            st.caption("Updates as you click or edit points. Download it in step ③ Export.")
+            st.caption("Updates as you click or edit points. Download it in the Export step.")
         else:
             st.caption("Click on the plot to add points; they appear here as CSV rows.")
 
 
 def panel_export(calib, problems):
     if calib is None:
-        st.warning("Calibrate the axes first. Export needs a calibration to turn clicks into numbers.", icon="⚠️")
-        st.button("← Go to calibration", on_click=go_to_step, args=("calibrate",), key="exp_to_cal")
+        st.warning("Calibrate the axes first. Export needs a calibration to turn clicks into numbers.", icon=":material/warning:")
+        st.button("Go to calibration", icon=":material/arrow_back:", on_click=go_to_step, args=("calibrate",), key="exp_to_cal")
         return
 
     c1, c2 = st.columns(2)
@@ -918,7 +957,7 @@ def panel_export(calib, problems):
     rows = build_export_rows(ss.datasets, calib, ss.xlabel, ss.ylabel, ss.sort_x, int(ss.sig_figs))
     empty = [d["name"] for d in ss.datasets if not d["points"]]
     if not rows:
-        st.info("No points yet. Go to **② Digitize points** and click on your data.")
+        st.info("No points yet. Go to **Digitize** and click on your data.", icon=":material/info:")
         return
 
     st.markdown("**Preview** (exactly what the CSV file will contain)")
@@ -933,7 +972,7 @@ def panel_export(calib, problems):
     filename = st.text_input("File name", value=f"{stem}_digitized.csv", key="csv_name")
     if not filename.lower().endswith(".csv"):
         filename += ".csv"
-    st.download_button("⬇️ Download CSV", data=rows_to_csv(rows), file_name=filename,
+    st.download_button("Download CSV", icon=":material/download:", data=rows_to_csv(rows), file_name=filename,
                        mime="text/csv", type="primary", width="stretch",
                        on_click="ignore")
 
@@ -943,7 +982,7 @@ def panel_export(calib, problems):
                          ss.show_axes, ss.connect)
     buffer = io.BytesIO()
     marked.save(buffer, format="PNG")
-    st.download_button("🖼️ Download marked-up image (PNG)", data=buffer.getvalue(),
+    st.download_button("Download marked-up image (PNG)", icon=":material/image:", data=buffer.getvalue(),
                        file_name=f"{stem}_marked.png", mime="image/png",
                        width="stretch", on_click="ignore")
 
@@ -953,25 +992,25 @@ def image_area(calib):
     if ss.step == "calibrate":
         target = ss.cal_target
         verb = "move" if ss.cal_pix[target] else "place"
-        banner = f"🎯 Click to {verb} <b>point {target}</b>: {CAL_INFO[target]}"
+        banner = f"{ICON_TARGET}<span>Click to {verb} <b>point {target}</b>: {CAL_INFO[target]}</span>"
         kind = "go"
     elif ss.step == "digitize":
         if calib is None:
-            banner, kind = "⚠️ Calibrate the axes (step ①) before adding points.", "warn"
+            banner, kind = f"{ICON_WARN}<span>Calibrate the axes first, then add points.</span>", "warn"
         else:
             ds = active_dataset()
-            banner = f"{emoji_of(ds)} Click on the data to add points to <b>{ds['name']}</b>"
+            banner = f"{ICON_TARGET}<span>Click on the data to add points to {color_dot(ds)}<b>{ds['name']}</b></span>"
             kind = "go"
     else:
-        banner, kind = "Clicking on the image is off while you export.", "off"
+        banner, kind = f"{ICON_INFO}<span>Clicking on the image is off while you export.</span>", "off"
     st.markdown(f"<div class='banner {kind}'>{banner}</div>", unsafe_allow_html=True)
 
     # --- toolbar ------------------------------------------------------------
     c1, c2, c3, c4 = st.columns([1, 1, 2.6, 1], vertical_alignment="bottom")
-    c1.button("↶ Undo", on_click=do_undo, disabled=not ss.history, width="stretch")
-    c2.button("↷ Redo", on_click=do_redo, disabled=not ss.redo, width="stretch")
-    c3.select_slider("🔍 Zoom", options=ZOOM_LEVELS, key="zoom", format_func=lambda z: f"{z:g}×")
-    with c4.popover("⚙️ View", width="stretch"):
+    c1.button("Undo", icon=":material/undo:", on_click=do_undo, disabled=not ss.history, width="stretch")
+    c2.button("Redo", icon=":material/redo:", on_click=do_redo, disabled=not ss.redo, width="stretch")
+    c3.select_slider(":material/zoom_in: Zoom", options=ZOOM_LEVELS, key="zoom", format_func=lambda z: f"{z:g}×")
+    with c4.popover("View", icon=":material/tune:", width="stretch"):
         view_options()
 
     view = compute_view(ss.image.size, ss.zoom, ss.zoom_cx, ss.zoom_cy)
@@ -1012,12 +1051,12 @@ def view_options():
     st.toggle("Connect points with lines", key="connect")
     st.toggle("Show calibrated axes", key="show_axes")
     st.divider()
-    st.button("🧹 Start over on this image", on_click=start_over, width="stretch",
+    st.button("Start over on this image", icon=":material/restart_alt:", on_click=start_over, width="stretch",
               help="Clears calibration and all datasets. Undo still works.")
 
 
 def main():
-    st.set_page_config(page_title="Plot Digitizer", page_icon="📈", layout="wide")
+    st.set_page_config(page_title="Plot Digitizer", page_icon=":material/insights:", layout="wide")
     init_state()
     st.markdown(CSS, unsafe_allow_html=True)
 
@@ -1028,13 +1067,13 @@ def main():
             st.toast(message)
     ss.flash = []
 
-    t1, t2 = st.columns([5, 1], vertical_alignment="center")
+    _, t1, t2 = st.columns([1, 4, 1], vertical_alignment="center")
     with t1:
-        st.title("📈 Plot Digitizer")
-        st.markdown("<div class='subtitle'>Turn a picture of a graph back into numbers: "
-                    "upload → calibrate → click → download CSV.</div>", unsafe_allow_html=True)
+        st.markdown("<div class='hero'><h1>Plot Digitizer</h1><div class='subtitle'>Turn a picture of a graph "
+                    "back into numbers: upload → calibrate → click → download CSV.</div></div>",
+                    unsafe_allow_html=True)
     with t2:
-        with st.popover("❓ How to use", width="stretch"):
+        with st.popover("How to use", icon=":material/help:", width="stretch"):
             st.markdown(HOW_TO, unsafe_allow_html=True)
             st.caption("Tips: zoom in for precise clicks. Undo covers clicks, edits, renames and deletions.")
 
