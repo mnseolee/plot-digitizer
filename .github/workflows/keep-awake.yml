@@ -1,0 +1,62 @@
+# Keeps the Streamlit Community Cloud app from going to sleep.
+# Streamlit puts apps to sleep after ~12 hours without visitors, and a plain
+# HTTP ping does not count as a visit. So every 6 hours this opens the app in
+# a real (headless) browser, clicks the wake-up button if the app is asleep,
+# and waits until the app has actually loaded. It does not touch the app code.
+name: Keep app awake
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours (UTC); GitHub may start it a bit late
+  workflow_dispatch:           # adds a "Run workflow" button for manual runs
+
+permissions:
+  contents: read
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install a headless browser
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Visit the app (wake it up if it is asleep)
+        env:
+          APP_URL: https://ne111-plot-digitizer.streamlit.app/
+        run: |
+          python - <<'PY'
+          import os, re, sys, time
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["APP_URL"]
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto(url, wait_until="domcontentloaded", timeout=120_000)
+              deadline = time.time() + 300  # waking up can take a couple of minutes
+              woke = False
+              while time.time() < deadline:
+                  for frame in page.frames:
+                      wake = frame.get_by_role("button", name=re.compile("get this app back up", re.I))
+                      if not woke and wake.count():
+                          print("App was asleep - clicking the wake-up button")
+                          wake.first.click()
+                          woke = True
+                      if frame.get_by_text("Plot Digitizer").count():
+                          print("App is awake and loaded:", url)
+                          page.wait_for_timeout(10_000)  # stay connected briefly, like a real visit
+                          browser.close()
+                          sys.exit(0)
+                  page.wait_for_timeout(5_000)
+              page.screenshot(path="failure.png", full_page=True)
+              print("App did not finish loading within 5 minutes")
+              browser.close()
+              sys.exit(1)
+          PY
