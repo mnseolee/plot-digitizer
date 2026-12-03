@@ -21,6 +21,7 @@ Run locally:   streamlit run app.py
 
 from __future__ import annotations
 
+import colorsys
 import copy
 import csv
 import hashlib
@@ -60,6 +61,16 @@ PALETTE = [
     ("⚫", "#222222"),
 ]
 CAL_COLOR = (230, 0, 126)  # magenta, used for calibration markers
+
+
+def dataset_color(idx: int):
+    """(emoji, hex colour) for dataset colour number idx. After the 8 named
+    colours, new hues are generated so every dataset gets its own colour."""
+    if idx < len(PALETTE):
+        return PALETTE[idx]
+    hue = (idx * 0.618034) % 1.0  # golden-ratio steps spread the hues out
+    r, g, b = colorsys.hsv_to_rgb(hue, 0.85, 0.80)
+    return ("🎨", "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255)))
 CAL_INFO = {
     "A": "where the axes meet (origin)",
     "B": "a point on the x-axis",
@@ -366,7 +377,7 @@ def render_view(base: Image.Image, view: dict, datasets, active_id, cal_pix,
 
     # Data points: white halo + coloured dot, so they show on any background
     for ds in datasets:
-        color = hex_to_rgb(PALETTE[ds["color_idx"] % len(PALETTE)][1])
+        color = hex_to_rgb(dataset_color(ds["color_idx"])[1])
         pts = [to_view(p) for p in ds["points"]]
         rr = r + 1 if ds["id"] == active_id else r
         if connect and len(pts) > 1:
@@ -446,7 +457,7 @@ def init_state():
 
 def new_dataset(name: str | None = None) -> dict:
     used = {ds["color_idx"] for ds in ss.get("datasets", [])}
-    color_idx = next((i for i in range(len(PALETTE)) if i not in used), ss.next_id % len(PALETTE))
+    color_idx = next(i for i in range(len(used) + 1) if i not in used)  # never reuse a colour
     ds = {"id": ss.next_id, "name": name or f"Dataset {len(ss.get('datasets', [])) + 1}",
           "color_idx": color_idx, "points": []}
     ss.next_id += 1
@@ -506,7 +517,7 @@ def current_calibration():
 
 
 def emoji_of(ds) -> str:
-    return PALETTE[ds["color_idx"] % len(PALETTE)][0]
+    return dataset_color(ds["color_idx"])[0]
 
 
 # ----------------------------------------------------------------------------
@@ -864,6 +875,15 @@ def panel_digitize(calib):
             ss.ver += 1
             st.rerun()
 
+    rows = build_export_rows(ss.datasets, calib, ss.xlabel, ss.ylabel, ss.sort_x, int(ss.sig_figs))
+    with st.expander("📄 Live CSV table (all datasets)", expanded=True):
+        if rows:
+            st.dataframe(pd.DataFrame(rows, columns=[excel_column_name(i) for i in range(len(rows[0]))]),
+                         hide_index=True, width="stretch", height=min(320, 38 + 35 * len(rows)))
+            st.caption("Updates as you click or edit points. Download it in step ③ Export.")
+        else:
+            st.caption("Click on the plot to add points; they appear here as CSV rows.")
+
 
 def panel_export(calib, problems):
     if calib is None:
@@ -986,7 +1006,10 @@ def main():
     st.markdown(CSS, unsafe_allow_html=True)
 
     for message, icon in ss.flash:
-        st.toast(message, icon=icon)
+        try:
+            st.toast(message, icon=icon)
+        except Exception:  # never let a pop-up crash the app
+            st.toast(message)
     ss.flash = []
 
     t1, t2 = st.columns([5, 1], vertical_alignment="center")
