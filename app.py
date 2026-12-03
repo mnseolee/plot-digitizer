@@ -676,6 +676,22 @@ def load_sample(path: str):
 
 CSS = """
 <style>
+/* Soft, mostly-white background: faint red, orange, pink and blue glows in the
+   corners fading into white in the middle. It stays put while the page scrolls. */
+[data-testid="stApp"] {
+  background:
+    radial-gradient(ellipse 55% 50% at 0% 0%, rgba(255, 99, 99, 0.20), rgba(255, 99, 99, 0) 70%),
+    radial-gradient(ellipse 55% 50% at 100% 0%, rgba(255, 166, 77, 0.20), rgba(255, 166, 77, 0) 70%),
+    radial-gradient(ellipse 55% 55% at 0% 100%, rgba(255, 128, 191, 0.18), rgba(255, 128, 191, 0) 70%),
+    radial-gradient(ellipse 60% 55% at 100% 100%, rgba(77, 144, 255, 0.20), rgba(77, 144, 255, 0) 70%),
+    #ffffff;
+}
+[data-testid="stHeader"] {background: transparent;}
+/* Panels get a frosted white card so text stays easy to read over the colours */
+[data-testid="stExpander"] details, .st-key-calgrid {
+  background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(6px); border-radius: 0.6rem;
+}
+h1 {font-weight: 700 !important; letter-spacing: -0.02em;}
 .block-container {padding-top: 2.2rem; padding-bottom: 2rem; max-width: 1500px;}
 h1 {margin-bottom: 0 !important;}
 .subtitle {color: #5b6472; margin-top: -0.3rem; margin-bottom: 0.8rem;}
@@ -776,7 +792,7 @@ def panel_calibrate(calib, problems, warnings):
              format_func=lambda k: f"{'✅' if ss.cal_pix[k] else '⬜'} Point {k}")
 
     widths = [1.25, 1, 1]
-    with st.container(border=True):
+    with st.container(border=True, key="calgrid"):
         h0, h1, h2 = st.columns(widths, vertical_alignment="bottom")
         h0.markdown("<span class='grid-head'>Point</span>", unsafe_allow_html=True)
         h1.markdown(f"<span class='grid-head'>x value ({ss.xlabel or 'x'})</span>", unsafe_allow_html=True)
