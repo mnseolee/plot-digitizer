@@ -4,6 +4,7 @@ primaryColor = "#1F6FE5"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F3F6FB"
 textColor = "#1F2937"
+font = "Montserrat:https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300..800;1,300..800&display=swap, sans-serif"
 
 [server]
 maxUploadSize = 50
